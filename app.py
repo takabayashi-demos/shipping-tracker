@@ -102,3 +102,13 @@ if __name__ == "__main__":
 # Photo proof upload
 # Timeout handling
 # Delay alerts
+
+
+# --- feat: implement pickup scheduling handler ---
+"""Module for pickup scheduling in shipping-tracker."""
+import logging
+import time
+from functools import lru_cache
+from typing import Optional, Dict, List
+
+logger = logging.getLogger("shipping-tracker.tracker")
