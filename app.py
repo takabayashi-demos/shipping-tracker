@@ -1,12 +1,12 @@
-"""Configuration for pickup scheduling."""
+"""Configuration for delay notifications."""
 import os
 from dataclasses import dataclass, field
 from typing import List
 
 
 @dataclass
-class PickupschedulingConfig:
-    """Configuration for pickup scheduling feature."""
+class DelaynotificationsConfig:
+    """Configuration for delay notifications feature."""
     enabled: bool = True
     timeout_ms: int = int(os.getenv("SHIPPING_TRACKER_TIMEOUT", "5000"))
     max_retries: int = 3
@@ -26,4 +26,4 @@ class PickupschedulingConfig:
 
 
 # Default configuration
-DEFAULT_CONFIG = PickupschedulingConfig()
+DEFAULT_CONFIG = DelaynotificationsConfig()
