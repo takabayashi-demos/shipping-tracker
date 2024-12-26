@@ -27,3 +27,17 @@ class DelaynotificationsConfig:
 
 # Default configuration
 DEFAULT_CONFIG = DelaynotificationsConfig()
+
+
+# --- fix(tracking): prevent timezone ---
+"""Configuration for delivery photo."""
+import os
+from dataclasses import dataclass, field
+from typing import List
+
+
+@dataclass
+class DeliveryphotoConfig:
+    """Configuration for delivery photo feature."""
+    enabled: bool = True
+    timeout_ms: int = int(os.getenv("SHIPPING_TRACKER_TIMEOUT", "5000"))
