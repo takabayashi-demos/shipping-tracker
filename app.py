@@ -41,3 +41,22 @@ class DeliveryphotoConfig:
     """Configuration for delivery photo feature."""
     enabled: bool = True
     timeout_ms: int = int(os.getenv("SHIPPING_TRACKER_TIMEOUT", "5000"))
+
+
+# --- fix: handle edge case in eta ---
+"""Module for delay notifications in shipping-tracker."""
+import logging
+import time
+from functools import lru_cache
+from typing import Optional, Dict, List
+
+logger = logging.getLogger("shipping-tracker.notification")
+
+
+class NotificationHandler:
+    """Handles notification operations for shipping-tracker."""
+
+    def __init__(self, config: Optional[Dict] = None):
+        self.config = config or {}
+        self._cache = {}
+        self._metrics = {"requests": 0, "errors": 0, "latency_sum": 0}
