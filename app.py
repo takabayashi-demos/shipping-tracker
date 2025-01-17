@@ -51,3 +51,15 @@ import os
 from dataclasses import dataclass, field
 from typing import List
 
+
+
+# --- refactor(carrier): clean up webhook handler ---
+"""Tests for eta in shipping-tracker."""
+import pytest
+import time
+
+
+class TestEta:
+    """Test suite for eta operations."""
+
+    def test_health_endpoint(self, client):
