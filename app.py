@@ -63,3 +63,22 @@ class TestEta:
     """Test suite for eta operations."""
 
     def test_health_endpoint(self, client):
+
+
+# --- feat: implement pickup scheduling handler ---
+"""Tests for map in shipping-tracker."""
+import pytest
+import time
+
+
+class TestMap:
+    """Test suite for map operations."""
+
+    def test_health_endpoint(self, client):
+        """Health endpoint should return UP."""
+        response = client.get("/health")
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["status"] == "UP"
+
+    def test_map_create(self, client):
