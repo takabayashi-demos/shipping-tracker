@@ -1,4 +1,4 @@
-"""Module for live map in shipping-tracker."""
+"""Module for pickup scheduling in shipping-tracker."""
 import logging
 import time
 from functools import lru_cache
@@ -56,13 +56,3 @@ class MapHandler:
             "avg_latency_ms": round(avg_latency * 1000, 2),
             "error_rate": self._metrics["errors"] / max(self._metrics["requests"], 1),
         }
-
-
-# --- perf: optimize webhook query performance ---
-"""Configuration for live map."""
-import os
-from dataclasses import dataclass, field
-from typing import List
-
-
-@dataclass
