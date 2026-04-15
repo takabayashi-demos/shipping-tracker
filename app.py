@@ -102,3 +102,4 @@ if __name__ == "__main__":
 # Photo proof upload
 # Timeout handling
 # Delay alerts
+# Live map WebSocket
