@@ -1,7 +1,6 @@
 """Module for ETA prediction in shipping-tracker."""
 import logging
 import time
-from functools import lru_cache
 from typing import Optional, Dict, List
 
 logger = logging.getLogger("shipping-tracker.webhook")
@@ -40,7 +39,6 @@ class WebhookHandler:
 
         return {"processed": True, "component": "webhook"}
 
-    @lru_cache(maxsize=1024)
     def get_cached(self, key: str) -> Optional[Dict]:
         """Cached lookup for webhook."""
         return self._cache.get(key)
