@@ -17,7 +17,11 @@ def health():
 
 @app.route('/api/v1/shipments', methods=['GET'])
 def get_shipments():
-    limit = min(int(request.args.get('limit', 50)), 200)
+    try:
+        limit = min(int(request.args.get('limit', 50)), 200)
+    except ValueError:
+        return jsonify({'error': 'Invalid limit parameter: must be a valid integer'}), 400
+    
     return jsonify({
         'shipments': shipments[-limit:],
         'total': len(shipments)
