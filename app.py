@@ -1,6 +1,7 @@
 """Shipping tracker microservice."""
 import os
 import logging
+import re
 from flask import Flask, jsonify, request
 
 logging.basicConfig(level=logging.INFO)
@@ -10,6 +11,47 @@ app = Flask(__name__)
 
 shipments = []
 shipment_counter = 0
+
+# Security: Whitelist of supported carriers
+SUPPORTED_CARRIERS = {
+    'fedex', 'ups', 'usps', 'dhl', 'amazon', 'ontrac'
+}
+
+# Security: Maximum field lengths
+MAX_TRACKING_ID_LENGTH = 50
+MAX_LOCATION_LENGTH = 200
+MAX_ESTIMATED_DELIVERY_LENGTH = 30
+
+def validate_tracking_id(tracking_id):
+    """Validate tracking ID format and length."""
+    if not tracking_id or not isinstance(tracking_id, str):
+        return False, "trackingId must be a non-empty string"
+    
+    if len(tracking_id) > MAX_TRACKING_ID_LENGTH:
+        return False, f"trackingId exceeds maximum length of {MAX_TRACKING_ID_LENGTH}"
+    
+    # Allow alphanumeric, hyphens, and underscores only
+    if not re.match(r'^[a-zA-Z0-9_-]+$', tracking_id):
+        return False, "trackingId contains invalid characters (allowed: letters, numbers, hyphens, underscores)"
+    
+    return True, None
+
+def validate_carrier(carrier):
+    """Validate carrier against whitelist."""
+    if not carrier or not isinstance(carrier, str):
+        return False, "carrier must be a non-empty string"
+    
+    carrier_lower = carrier.lower().strip()
+    if carrier_lower not in SUPPORTED_CARRIERS:
+        return False, f"carrier must be one of: {', '.join(sorted(SUPPORTED_CARRIERS))}"
+    
+    return True, None
+
+def sanitize_string(value, max_length):
+    """Sanitize and truncate string input."""
+    if not isinstance(value, str):
+        return str(value)[:max_length]
+    return value.strip()[:max_length]
 
 @app.route('/health', methods=['GET'])
 def health():
@@ -31,19 +73,32 @@ def create_shipment():
         tracking_id = data.get('trackingId')
         carrier = data.get('carrier')
 
-        if not tracking_id or not carrier:
-            return jsonify({'error': 'Missing required fields: trackingId, carrier'}), 400
+        # Validate tracking ID
+        valid, error = validate_tracking_id(tracking_id)
+        if not valid:
+            return jsonify({'error': error}), 400
+
+        # Validate carrier
+        valid, error = validate_carrier(carrier)
+        if not valid:
+            return jsonify({'error': error}), 400
 
         global shipment_counter
         shipment_counter += 1
 
+        # Sanitize optional fields
+        location = sanitize_string(data.get('location', 'Unknown'), MAX_LOCATION_LENGTH)
+        estimated_delivery = data.get('estimatedDelivery')
+        if estimated_delivery:
+            estimated_delivery = sanitize_string(estimated_delivery, MAX_ESTIMATED_DELIVERY_LENGTH)
+
         shipment = {
             'id': f'ship-{shipment_counter}',
             'trackingId': tracking_id,
-            'carrier': carrier,
+            'carrier': carrier.lower().strip(),
             'status': 'in_transit',
-            'location': data.get('location', 'Unknown'),
-            'estimatedDelivery': data.get('estimatedDelivery')
+            'location': location,
+            'estimatedDelivery': estimated_delivery
         }
 
         shipments.append(shipment)
