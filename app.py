@@ -3,10 +3,17 @@ import os
 import logging
 from flask import Flask, jsonify, request
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+
+# Constants
+DEFAULT_SHIPMENTS_LIMIT = 50
+MAX_SHIPMENTS_LIMIT = 200
 
 shipments = []
 shipment_counter = 0
@@ -17,7 +24,8 @@ def health():
 
 @app.route('/api/v1/shipments', methods=['GET'])
 def get_shipments():
-    limit = min(int(request.args.get('limit', 50)), 200)
+    limit = min(int(request.args.get('limit', DEFAULT_SHIPMENTS_LIMIT)), MAX_SHIPMENTS_LIMIT)
+    logger.info('Fetching shipments', extra={'limit': limit, 'total_shipments': len(shipments)})
     return jsonify({
         'shipments': shipments[-limit:],
         'total': len(shipments)
@@ -47,14 +55,22 @@ def create_shipment():
         }
 
         shipments.append(shipment)
+        logger.info(
+            'Shipment created',
+            extra={
+                'shipment_id': shipment['id'],
+                'carrier': carrier,
+                'tracking_id': tracking_id
+            }
+        )
         return jsonify(shipment), 201
     except Exception as e:
-        logger.error(f'Shipment creation error: {e}')
+        logger.error(f'Shipment creation error: {e}', exc_info=True)
         return jsonify({'error': 'Internal server error'}), 500
 
 @app.errorhandler(Exception)
 def handle_error(e):
-    logger.error(f'Unhandled error: {e}')
+    logger.error(f'Unhandled error: {e}', exc_info=True)
     return jsonify({'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
