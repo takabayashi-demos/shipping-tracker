@@ -23,6 +23,13 @@ def get_shipments():
         'total': len(shipments)
     })
 
+@app.route('/api/v1/shipments/<shipment_id>', methods=['GET'])
+def get_shipment(shipment_id):
+    shipment = next((s for s in shipments if s['id'] == shipment_id), None)
+    if not shipment:
+        return jsonify({'error': 'Shipment not found'}), 404
+    return jsonify(shipment)
+
 @app.route('/api/v1/shipments', methods=['POST'])
 def create_shipment():
     try:
