@@ -1,6 +1,7 @@
 """Shipping tracker microservice."""
 import os
 import logging
+import threading
 from flask import Flask, jsonify, request
 
 logging.basicConfig(level=logging.INFO)
@@ -8,8 +9,10 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
+MAX_SHIPMENTS = 10000
 shipments = []
 shipment_counter = 0
+shipments_lock = threading.Lock()
 
 @app.route('/health', methods=['GET'])
 def health():
@@ -18,10 +21,11 @@ def health():
 @app.route('/api/v1/shipments', methods=['GET'])
 def get_shipments():
     limit = min(int(request.args.get('limit', 50)), 200)
-    return jsonify({
-        'shipments': shipments[-limit:],
-        'total': len(shipments)
-    })
+    with shipments_lock:
+        return jsonify({
+            'shipments': shipments[-limit:],
+            'total': len(shipments)
+        })
 
 @app.route('/api/v1/shipments', methods=['POST'])
 def create_shipment():
@@ -35,19 +39,26 @@ def create_shipment():
             return jsonify({'error': 'Missing required fields: trackingId, carrier'}), 400
 
         global shipment_counter
-        shipment_counter += 1
+        
+        with shipments_lock:
+            shipment_counter += 1
 
-        shipment = {
-            'id': f'ship-{shipment_counter}',
-            'trackingId': tracking_id,
-            'carrier': carrier,
-            'status': 'in_transit',
-            'location': data.get('location', 'Unknown'),
-            'estimatedDelivery': data.get('estimatedDelivery')
-        }
+            shipment = {
+                'id': f'ship-{shipment_counter}',
+                'trackingId': tracking_id,
+                'carrier': carrier,
+                'status': 'in_transit',
+                'location': data.get('location', 'Unknown'),
+                'estimatedDelivery': data.get('estimatedDelivery')
+            }
 
-        shipments.append(shipment)
-        return jsonify(shipment), 201
+            shipments.append(shipment)
+            
+            # Enforce max size with FIFO eviction
+            if len(shipments) > MAX_SHIPMENTS:
+                shipments.pop(0)
+            
+            return jsonify(shipment), 201
     except Exception as e:
         logger.error(f'Shipment creation error: {e}')
         return jsonify({'error': 'Internal server error'}), 500
