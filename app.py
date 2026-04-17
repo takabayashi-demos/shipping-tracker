@@ -1,58 +1,62 @@
-"""Module for ETA prediction in shipping-tracker."""
+"""Shipping tracker microservice."""
+import os
 import logging
-import time
-from functools import lru_cache
-from typing import Optional, Dict, List
+from flask import Flask, jsonify, request
 
-logger = logging.getLogger("shipping-tracker.webhook")
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
+app = Flask(__name__)
 
-class WebhookHandler:
-    """Handles webhook operations for shipping-tracker."""
+shipments = []
+shipment_counter = 0
 
-    def __init__(self, config: Optional[Dict] = None):
-        self.config = config or {}
-        self._cache = {}
-        self._metrics = {"requests": 0, "errors": 0, "latency_sum": 0}
-        logger.info(f"Initialized webhook handler")
+@app.route('/health', methods=['GET'])
+def health():
+    return jsonify({'status': 'UP', 'service': 'shipping-tracker'})
 
-    def process(self, data: Dict) -> Dict:
-        """Process a webhook request."""
-        start = time.monotonic()
-        self._metrics["requests"] += 1
+@app.route('/api/v1/shipments', methods=['GET'])
+def get_shipments():
+    limit = min(int(request.args.get('limit', 50)), 200)
+    return jsonify({
+        'shipments': shipments[-limit:],
+        'total': len(shipments)
+    })
 
-        try:
-            result = self._execute(data)
-            return {"status": "ok", "data": result}
-        except Exception as e:
-            self._metrics["errors"] += 1
-            logger.error(f"webhook processing failed: {e}")
-            return {"status": "error", "message": str(e)}
-        finally:
-            elapsed = time.monotonic() - start
-            self._metrics["latency_sum"] += elapsed
+@app.route('/api/v1/shipments', methods=['POST'])
+def create_shipment():
+    try:
+        data = request.get_json() or {}
 
-    def _execute(self, data: Dict) -> Dict:
-        """Internal execution logic."""
-        # Validate input
-        if not data:
-            raise ValueError("Empty request data")
+        tracking_id = data.get('trackingId')
+        carrier = data.get('carrier')
 
-        return {"processed": True, "component": "webhook"}
+        if not tracking_id or not carrier:
+            return jsonify({'error': 'Missing required fields: trackingId, carrier'}), 400
 
-    @lru_cache(maxsize=1024)
-    def get_cached(self, key: str) -> Optional[Dict]:
-        """Cached lookup for webhook."""
-        return self._cache.get(key)
+        global shipment_counter
+        shipment_counter += 1
 
-    @property
-    def stats(self) -> Dict:
-        """Return handler metrics."""
-        avg_latency = (
-            self._metrics["latency_sum"] / max(self._metrics["requests"], 1)
-        )
-        return {
-            **self._metrics,
-            "avg_latency_ms": round(avg_latency * 1000, 2),
-            "error_rate": self._metrics["errors"] / max(self._metrics["requests"], 1),
+        shipment = {
+            'id': f'ship-{shipment_counter}',
+            'trackingId': tracking_id,
+            'carrier': carrier,
+            'status': 'in_transit',
+            'location': data.get('location', 'Unknown'),
+            'estimatedDelivery': data.get('estimatedDelivery')
         }
+
+        shipments.append(shipment)
+        return jsonify(shipment), 201
+    except Exception as e:
+        logger.error(f'Shipment creation error: {e}')
+        return jsonify({'error': 'Internal server error'}), 500
+
+@app.errorhandler(Exception)
+def handle_error(e):
+    logger.error(f'Unhandled error: {e}')
+    return jsonify({'error': 'Internal server error'}), 500
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 8080))
+    app.run(host='0.0.0.0', port=port)
